@@ -1,0 +1,279 @@
+
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>S&SARSTORE — Panel de Administración</title>
+<style>
+  :root{--bg:#070607;--gold:#CDB46E;--muted:rgba(255,255,255,0.68);font-family:Inter,system-ui,Segoe UI,Roboto,Arial;}
+  body{margin:0;padding:28px;background:linear-gradient(180deg,#060606,#0b0b0b);color:#fff}
+  .app{max-width:1100px;margin:0 auto}
+  header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+  .logo{width:66px;height:66px;border-radius:12px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center;border:1px solid rgba(205,180,110,0.12);padding:8px}
+  .logo img{width:100%;height:100%;object-fit:contain;display:block}
+  h1{margin:0;font-size:20px}
+  .subtitle{font-size:13px;color:var(--muted);margin-top:4px}
+  .card{background:rgba(255,255,255,0.03);border-radius:12px;padding:16px;margin-bottom:16px;border:1px solid rgba(255,255,255,0.02)}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  input,textarea,select{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:white}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .btn{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:10px 14px;border-radius:8px;color:var(--muted);cursor:pointer}
+  .btn.primary{background:linear-gradient(90deg,#bfa24a,#f3d27a);color:#070607;border:none}
+  .btn.ghost{border:1px solid rgba(205,180,110,0.12);color:var(--gold);background:transparent}
+  table{width:100%;border-collapse:collapse;margin-top:12px;color:rgba(255,255,255,0.95);min-width:880px}
+  th,td{padding:10px;border-bottom:1px solid rgba(255,255,255,0.03);text-align:left;font-size:14px}
+  th{color:var(--muted);font-weight:600}
+  .badge{display:inline-block;padding:6px 10px;border-radius:999px;font-size:12px}
+  .s1{background:rgba(255,255,255,0.04);color:var(--muted)}
+  .s2{background:#bfa24a33;color:var(--gold)}
+  .s3{background:#ffb84d33;color:#ffcc66}
+  .s4{background:var(--gold);color:#070607}
+  .watermark{pointer-events:none;position:fixed;right:6%;bottom:6%;opacity:0.06;width:420px;height:420px;background-image:url('logo-ssarstore.png');background-repeat:no-repeat;background-position:center;background-size:contain;transform:rotate(-18deg)}
+  @media print{.no-print{display:none}}
+</style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="logo"><img src="logo-ssarstore.png" alt="S&SARSTORE"></div>
+        <div>
+          <h1>S&SARSTORE — Panel de administración</h1>
+          <div class="subtitle">Gestiona pedidos y comparte la guía con tus clientes</div>
+        </div>
+      </div>
+      <div style="margin-left:auto" class="no-print">
+        <button id="exportCsv" class="btn ghost">Exportar CSV</button>
+        <button id="printBtn" class="btn ghost">Imprimir</button>
+      </div>
+    </header>
+
+    <section class="card no-print">
+      <h2 style="color:var(--gold);margin:0 0 8px 0">Registrar pedido</h2>
+      <form id="pedidoForm">
+        <div class="row">
+          <div style="flex:1;min-width:200px">
+            <label for="cliente">Nombre del cliente</label>
+            <input id="cliente" required placeholder="Ej: Juan Pérez">
+          </div>
+          <div style="min-width:160px">
+            <label for="telefono">Teléfono</label>
+            <input id="telefono" placeholder="3123456789">
+          </div>
+          <div style="flex:1;min-width:200px">
+            <label for="direccion">Dirección</label>
+            <input id="direccion" placeholder="Calle # - Ciudad">
+          </div>
+          <div style="min-width:200px">
+            <label for="estado">Estado inicial</label>
+            <select id="estado">
+              <option>Pedido empaquetado</option>
+              <option>Pedido enviado</option>
+              <option>En tránsito</option>
+              <option>Entregado</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top:10px">
+          <label for="observ">Productos / Observaciones</label>
+          <textarea id="observ" placeholder="Descripción del pedido"></textarea>
+        </div>
+
+        <div class="actions">
+          <button class="btn primary" type="submit">Registrar pedido y generar guía</button>
+          <button id="genOnly" type="button" class="btn">Generar sólo guía</button>
+          <button id="resetBtn" type="button" class="btn ghost">Limpiar</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2 style="color:var(--gold);margin:0 0 8px 0">Pedidos</h2>
+      <div style="overflow:auto;max-height:480px">
+        <table>
+          <thead>
+            <tr><th>Guía</th><th>Cliente</th><th>Tel</th><th>Dirección</th><th>Observaciones</th><th>Fecha / Hora</th><th>Estado</th><th class="no-print">Acciones</th></tr>
+          </thead>
+          <tbody id="listaPedidos"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="no-print" style="margin-top:14px;color:var(--muted)">S&SARSTORE • Panel local</footer>
+  </div>
+
+  <div class="watermark"></div>
+
+<script>
+// STORAGE KEY
+const STORAGE_KEY = 'ssarstore_pedidos_v2';
+
+function pad(n,l=2){ return String(n).padStart(l,'0'); }
+
+// Generador de guía (prefijo S&S- es texto literal y funciona si se usa como cadena JS)
+function generarGuia(){
+  const d = new Date();
+  const fecha = `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
+  const hora = `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  const rand = Math.floor(1000 + Math.random()*9000); // 1000-9999
+  return `S&S-${fecha}-${rand}`;
+}
+
+function cargarPedidos(){
+  try{ const raw = localStorage.getItem(STORAGE_KEY); return raw?JSON.parse(raw):[]; }catch(e){ return []; }
+}
+function guardarPedidos(list){ localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); }
+
+function formatoFechaHora(ts){
+  const d = new Date(ts);
+  return d.toLocaleString();
+}
+
+function renderLista(){
+  const tbody = document.getElementById('listaPedidos');
+  tbody.innerHTML = '';
+  const pedidos = cargarPedidos();
+  if(pedidos.length===0){
+    const tr = document.createElement('tr'); tr.innerHTML = '<td colspan="8" style="color:var(--muted)">No hay pedidos registrados.</td>'; tbody.appendChild(tr); return;
+  }
+  pedidos.sort((a,b)=> b.createdAt - a.createdAt);
+  pedidos.forEach(p=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong style="color:var(--gold)">${p.guia}</strong></td>
+      <td>${p.cliente||''}</td>
+      <td>${p.telefono||''}</td>
+      <td>${p.direccion||''}</td>
+      <td>${p.observ||''}</td>
+      <td>${formatoFechaHora(p.createdAt)}</td>
+      <td><span class="badge ${claseEstado(p.estado)}">${p.estado}</span></td>
+      <td class="no-print"></td>
+    `;
+    // acciones
+    const actionsTd = tr.querySelector('td:last-child');
+    const copyBtn = document.createElement('button'); copyBtn.textContent='Copiar guía'; copyBtn.className='btn'; copyBtn.addEventListener('click', ()=>{ navigator.clipboard.writeText(p.guia).then(()=>alert('Guía copiada: '+p.guia)); });
+    actionsTd.appendChild(copyBtn);
+
+    const waBtn = document.createElement('button'); waBtn.textContent='WhatsApp'; waBtn.className='btn'; waBtn.style.marginLeft='6px'; waBtn.addEventListener('click', ()=>{
+      const phone = (p.telefono||'').replace(/\D/g,'');
+      if(!phone){ alert('Número no válido'); return; }
+      const msg = encodeURIComponent(`Hola ${p.cliente||''}, tu pedido con guía ${p.guia} está en estado: ${p.estado}`);
+      window.open(`https://wa.me/${phone}?text=${msg}`,'_blank');
+    });
+    actionsTd.appendChild(waBtn);
+
+    const editBtn = document.createElement('button'); editBtn.textContent='Editar'; editBtn.className='btn'; editBtn.style.marginLeft='6px'; editBtn.addEventListener('click', ()=>{ iniciarEdicion(p.guia); });
+    actionsTd.appendChild(editBtn);
+
+    const avanzarBtn = document.createElement('button'); avanzarBtn.textContent='Siguiente estado'; avanzarBtn.className='btn'; avanzarBtn.style.marginLeft='6px'; avanzarBtn.addEventListener('click', ()=>{ avanzarEstado(p.guia); });
+    actionsTd.appendChild(avanzarBtn);
+
+    const delBtn = document.createElement('button'); delBtn.textContent='Eliminar'; delBtn.className='btn'; delBtn.style.marginLeft='6px'; delBtn.addEventListener('click', ()=>{ if(confirm('Eliminar pedido '+p.guia+' ?')) eliminarPedido(p.guia); });
+    actionsTd.appendChild(delBtn);
+
+    tbody.appendChild(tr);
+  });
+}
+
+function claseEstado(s){
+  if(s==='Pedido empaquetado') return 's1';
+  if(s==='Pedido enviado') return 's2';
+  if(s==='En tránsito') return 's3';
+  if(s==='Entregado') return 's4';
+  return 's1';
+}
+
+function eliminarPedido(guia){
+  let list = cargarPedidos();
+  list = list.filter(x=> x.guia !== guia);
+  guardarPedidos(list);
+  renderLista();
+}
+
+function avanzarEstado(guia){
+  const list = cargarPedidos();
+  const i = list.findIndex(x=>x.guia===guia);
+  if(i===-1) return;
+  const states = ['Pedido empaquetado','Pedido enviado','En tránsito','Entregado'];
+  const cur = states.indexOf(list[i].estado);
+  list[i].estado = states[Math.min(states.length-1, cur+1)];
+  guardarPedidos(list);
+  renderLista();
+}
+
+function iniciarEdicion(guia){
+  const list = cargarPedidos();
+  const item = list.find(x=>x.guia===guia);
+  if(!item) return;
+  document.getElementById('cliente').value = item.cliente||'';
+  document.getElementById('telefono').value = item.telefono||'';
+  document.getElementById('direccion').value = item.direccion||'';
+  document.getElementById('observ').value = item.observ||'';
+  document.getElementById('estado').value = item.estado||'Pedido empaquetado';
+  // set editing flag by using data attribute on form
+  document.getElementById('pedidoForm').dataset.editing = guia;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+document.getElementById('pedidoForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  const editing = this.dataset.editing || '';
+  if(editing){
+    // save edits
+    const list = cargarPedidos();
+    const idx = list.findIndex(x=> x.guia === editing);
+    if(idx===-1) { alert('Pedido no encontrado'); return; }
+    list[idx].cliente = document.getElementById('cliente').value.trim();
+    list[idx].telefono = document.getElementById('telefono').value.trim();
+    list[idx].direccion = document.getElementById('direccion').value.trim();
+    list[idx].observ = document.getElementById('observ').value.trim();
+    list[idx].estado = document.getElementById('estado').value;
+    guardarPedidos(list);
+    delete this.dataset.editing;
+    this.reset();
+    renderLista();
+    alert('Pedido actualizado: ' + list[idx].guia);
+    return;
+  }
+
+  // generar guía y guardar nuevo pedido
+  const guia = generarGuia();
+  const cliente = document.getElementById('cliente').value.trim();
+  const telefono = document.getElementById('telefono').value.trim();
+  const direccion = document.getElementById('direccion').value.trim();
+  const observ = document.getElementById('observ').value.trim();
+  const estado = document.getElementById('estado').value;
+  const pedido = { guia, cliente, telefono, direccion, observ, estado, createdAt: Date.now() };
+  const list = cargarPedidos(); list.push(pedido); guardarPedidos(list);
+  this.reset();
+  renderLista();
+  alert('✅ Pedido registrado. Guía: ' + guia);
+});
+
+document.getElementById('genOnly').addEventListener('click', ()=>{ alert('Guía generada: ' + generarGuia()); });
+document.getElementById('resetBtn').addEventListener('click', ()=>{ if(confirm('Limpiar formulario?')) document.getElementById('pedidoForm').reset(); });
+document.getElementById('exportCsv').addEventListener('click', ()=>{
+  const list = cargarPedidos();
+  if(list.length===0){ alert('No hay pedidos para exportar'); return; }
+  const headers = ['guia','cliente','telefono','direccion','observ','estado','createdAt'];
+  const rows = [headers.join(',')].concat(list.map(o=> headers.map(h=>{
+    let v = o[h]===undefined||o[h]===null?'':o[h];
+    if(h==='createdAt') v = new Date(v).toLocaleString();
+    v = String(v).replace(/"/g,'""');
+    if(v.includes(',')||v.includes('\n')) v = `"${v}"`;
+    return v;
+  }).join(',')).join('\n'));
+  const blob = new Blob([rows], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'pedidos_ssarstore_v2.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+});
+document.getElementById('printBtn').addEventListener('click', ()=> window.print());
+
+// inicializar
+renderLista();
+</script>
+</body>
+</html>
